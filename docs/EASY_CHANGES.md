@@ -4,7 +4,7 @@ Meds Timer is open source. You can change it or suggest an improvement.
 
 ## Change settings without coding
 
-Open the app and tap **Edit reminder times**. Enter three increasing intervals after Start in H:MM format, then save. The new times apply the next time you start reminders.
+Open the app and tap **Edit reminder times**. Choose one to three reminders in the development build (three in v1.0.0). Enter increasing intervals after Start in H:MM format, then save. The new times apply the next time you start reminders.
 
 Tap **Choose alarm sound** to use a different alarm tone. Four home-screen widget sizes are available.
 

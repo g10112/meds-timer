@@ -1,14 +1,13 @@
-Meds Timer is a simple, free medication reminder app for Android.
+Start your reminders when your day begins.
 
-Set three reminder intervals after you press Start. The default times are 3 hours 30 minutes, 7 hours and 10 hours 30 minutes, and you can change them to match your prescribed schedule.
+Slept in on Saturday? If your prescribed routine uses intervals from a flexible start, you can keep the same intervals without editing separate clock alarms. Tap Start in the app or on a home-screen widget. Every reminder counts from that one tap.
 
-Features:
-- Three configurable reminder alarms
-- Four home-screen widget sizes
-- Sound and vibration, with a selectable alarm tone
-- Confirmation before cancelling the remaining alarms
-- Restores future alarms after a phone restart and warns about missed reminders
-- Local settings, offline operation
+Meds Timer keeps the daily steps simple for people with ADHD, shift workers and anyone whose mornings vary. Choose one, two or three reminders and set your prescribed intervals. You can see what's coming up without logging doses or entering medication names.
+
+• See the next reminder in a quiet notification with a live countdown.
+• Stop an alarm or snooze it for five minutes when there's time before the next one. Later alarms stay put.
+• Choose from four widget sizes, select an alarm tone or switch to a pure black theme.
+• Restore future reminders after a phone restart and see a warning for missed ones.
 
 No advertisements, payments, subscriptions, tracking or account creation. The app is open source under GPL-3.0-or-later.
 

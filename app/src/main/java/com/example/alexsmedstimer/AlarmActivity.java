@@ -2,7 +2,11 @@ package com.example.alexsmedstimer;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.IntentFilter;
 import android.content.Intent;
+import android.widget.ScrollView;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -19,6 +23,18 @@ import java.util.List;
 
 public class AlarmActivity extends Activity {
     private int alarmNumber;
+    private long ring;
+    private final BroadcastReceiver changed = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            closeIfStale();
+        }
+    };
+
+    private void closeIfStale() {
+        if (!AlarmService.isCurrent(ring)) {
+            finish();
+        }
+    }
     private final android.window.OnBackInvokedCallback backCallback = this::dismissCurrent;
 
     @Override
@@ -53,13 +69,14 @@ public class AlarmActivity extends Activity {
         alarmNumber = intent == null
                 ? 0
                 : intent.getIntExtra(AlarmReceiver.EXTRA_ALARM_NUMBER, 0);
+        ring = intent == null ? 0 : intent.getLongExtra(AlarmService.EXTRA_RING, 0);
         boolean test = alarmNumber == AlarmScheduler.TEST_ALARM_ID;
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER);
         root.setPadding(Ui.dp(this, 26), Ui.dp(this, 38), Ui.dp(this, 26), Ui.dp(this, 38));
-        root.setBackgroundColor(Ui.BG);
+        root.setBackgroundColor(Ui.background(this));
         ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
             Insets safe = insets.getInsets(WindowInsetsCompat.Type.systemBars()
                     | WindowInsetsCompat.Type.displayCutout());
@@ -78,7 +95,7 @@ public class AlarmActivity extends Activity {
 
         String detail = test
                 ? "This confirms sound, vibration and the full-screen reminder."
-                : "Reminder " + alarmNumber + " of " + AlarmScheduler.ALARM_COUNT;
+                : "Reminder " + alarmNumber + " of " + AlarmScheduler.sessionCount(this);
         TextView detailView = Ui.text(this, detail, 19f, Ui.MUTED, false);
         detailView.setGravity(Gravity.CENTER);
         detailView.setLineSpacing(0f, 1.2f);
@@ -102,29 +119,47 @@ public class AlarmActivity extends Activity {
         taken.setOnClickListener(v -> dismissCurrent());
         root.addView(taken, Ui.fullWidth(this, 34));
 
+        if (AlarmScheduler.canSnooze(this, alarmNumber)) {
+            Button snooze = Ui.button(this, "SNOOZE 5 MIN", Ui.CARD_BORDER, Ui.TEXT);
+            snooze.setOnClickListener(v -> {
+                AlarmService.snooze(this, ring);
+                closeIfStale();
+            });
+            root.addView(snooze, Ui.fullWidth(this, 12));
+        }
+
         if (!test && !remaining.isEmpty()) {
             Button cancelAll = Ui.button(this, "STOP AND CANCEL REMAINING", Ui.CARD, Ui.TEXT);
             cancelAll.setOnClickListener(v -> confirmCancelRemaining());
             root.addView(cancelAll, Ui.fullWidth(this, 12));
         }
 
-        setContentView(root);
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.addView(root);
+        setContentView(scroll);
     }
 
     private void dismissCurrent() {
-        AlarmService.stop(this);
-        finishAndRemoveTask();
+        if (AlarmService.isCurrent(ring)) {
+            AlarmService.stop(this);
+        }
+        finish();
     }
 
     private void confirmCancelRemaining() {
+        long requestedRing = ring;
         new AlertDialog.Builder(this)
                 .setTitle("Cancel remaining reminders?")
                 .setMessage("This ends the current medication reminder session. It cannot be undone.")
                 .setNegativeButton("Keep reminders", null)
                 .setPositiveButton("Cancel session", (dialog, which) -> {
+                    if (!AlarmService.isCurrent(requestedRing)) {
+                        return;
+                    }
                     AlarmScheduler.cancelSession(this);
                     AlarmService.stop(this);
-                    finishAndRemoveTask();
+                    finish();
                 })
                 .show();
     }
@@ -132,6 +167,8 @@ public class AlarmActivity extends Activity {
     @Override
     public void onStart() {
         super.onStart();
+        registerReceiver(changed, new IntentFilter(AlarmService.ACTION_CHANGED), RECEIVER_NOT_EXPORTED);
+        closeIfStale();
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                     android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, backCallback);
@@ -143,6 +180,7 @@ public class AlarmActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backCallback);
         }
+        unregisterReceiver(changed);
         super.onStop();
     }
 }

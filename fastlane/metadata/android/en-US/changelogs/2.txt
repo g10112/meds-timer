@@ -1,1 +1,1 @@
-Adds an in-app privacy and safety page, accessible offline. No changes to reminder scheduling.
+Choose one, two or three reminders. See a live countdown in notifications, snooze for five minutes without shifting later alarms, and try the pure black theme. Read the new privacy and safety guide offline. Existing sessions keep their original times.

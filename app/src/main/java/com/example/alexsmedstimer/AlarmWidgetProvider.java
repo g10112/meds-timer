@@ -61,7 +61,7 @@ public class AlarmWidgetProvider extends AppWidgetProvider {
             return;
         }
 
-        if (AlarmScheduler.hasActiveSession(context)) {
+        if (AlarmScheduler.hasActiveSession(context) || AlarmService.isRinging()) {
             openApp(context, false);
             return;
         }
@@ -171,29 +171,23 @@ public class AlarmWidgetProvider extends AppWidgetProvider {
     private static void showInactive(Context context, RemoteViews views, int variant) {
         views.setTextViewText(R.id.widget_status, "Tap to start");
         long[] delays = ReminderSettings.getDelayMinutes(context);
-        String first = ReminderSettings.formatClockDuration(delays[0]);
-        String second = ReminderSettings.formatClockDuration(delays[1]);
-        String third = ReminderSettings.formatClockDuration(delays[2]);
-
+        String count = delays.length == 1 ? "1 reminder" : delays.length + " reminders";
+        StringBuilder times = new StringBuilder();
+        for (int i = 0; i < delays.length; i++) {
+            if (i > 0) {
+                times.append(variant == VARIANT_LARGE ? "\n" : "  •  ");
+            }
+            if (variant == VARIANT_LARGE) {
+                times.append("Reminder ").append(i + 1).append("  +");
+            }
+            times.append(ReminderSettings.formatClockDuration(delays[i]));
+        }
         if (variant == VARIANT_MINI) {
             views.setTextViewText(R.id.widget_status, "START");
-            views.setTextViewText(R.id.widget_times, "3 reminders");
-            views.setViewVisibility(R.id.widget_hint, View.GONE);
-        } else if (variant == VARIANT_COMPACT) {
-            views.setTextViewText(R.id.widget_times, first + " / " + second + " / " + third);
-            views.setViewVisibility(R.id.widget_hint, View.GONE);
-        } else if (variant == VARIANT_LARGE) {
-            views.setTextViewText(R.id.widget_times,
-                    "Reminder 1  +" + first + "\nReminder 2  +" + second +
-                    "\nReminder 3  +" + third);
-            views.setTextViewText(R.id.widget_hint, "Tap to start your session");
-            views.setViewVisibility(R.id.widget_hint, View.VISIBLE);
-        } else {
-            views.setTextViewText(R.id.widget_times,
-                    first + "  •  " + second + "  •  " + third);
-            views.setTextViewText(R.id.widget_hint, "Tap to start your three reminders");
-            views.setViewVisibility(R.id.widget_hint, View.VISIBLE);
         }
+        views.setTextViewText(R.id.widget_times, variant == VARIANT_MINI ? count : times.toString());
+        views.setTextViewText(R.id.widget_hint, "Tap to start " + count);
+        views.setViewVisibility(R.id.widget_hint, variant <= VARIANT_COMPACT ? View.GONE : View.VISIBLE);
     }
 
     private static void showActive(

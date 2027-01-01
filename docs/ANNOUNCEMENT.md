@@ -2,7 +2,7 @@
 
 **Meds Timer is now available for Android.**
 
-I made a simple, free medication reminder app. You set three reminder times, tap Start, and it alerts you when they are due.
+Slept in on Saturday? If your prescribed reminders are timed from when you start your day, you can leave those clock alarms alone. Set three intervals once, then tap Start in Meds Timer or on a home-screen widget whenever your routine begins.
 
 It works offline, has home-screen widgets and adjustable alarm sounds, and there are no adverts, accounts, subscriptions or tracking. The source code is public under GPL-3.0-or-later.
 

@@ -15,10 +15,11 @@ import java.util.List;
 import java.util.Locale;
 
 final class AlarmScheduler {
-    static final int ALARM_COUNT = ReminderSettings.COUNT;
+    static final int MAX_COUNT = ReminderSettings.MAX_COUNT;
     static final int TEST_ALARM_ID = 99;
 
     private static final String PREFS = "alex_meds_timer_state";
+    private static final String KEY_COUNT = "session_count";
     private static final String KEY_ACTIVE = "active";
     private static final String KEY_STARTED = "started";
     private static final String KEY_TIME_PREFIX = "alarm_time_";
@@ -47,7 +48,7 @@ final class AlarmScheduler {
     }
 
     static synchronized boolean scheduleNewSession(Context context) {
-        if (hasActiveSession(context) || !canScheduleExactAlarms(context)) {
+        if (hasActiveSession(context) || AlarmService.isRinging() || !canScheduleExactAlarms(context)) {
             return false;
         }
 
@@ -59,9 +60,10 @@ final class AlarmScheduler {
         android.content.SharedPreferences.Editor editor = prefs(context).edit()
                 .clear()
                 .putBoolean(KEY_ACTIVE, true)
-                .putLong(KEY_STARTED, now);
+                .putLong(KEY_STARTED, now)
+                .putInt(KEY_COUNT, delaysMinutes.length);
 
-        for (int i = 0; i < ALARM_COUNT; i++) {
+        for (int i = 0; i < delaysMinutes.length; i++) {
             int number = i + 1;
             long triggerAt = now + delaysMinutes[i] * ReminderSettings.MINUTE_MS;
             editor.putLong(KEY_TIME_PREFIX + number, triggerAt);
@@ -71,13 +73,50 @@ final class AlarmScheduler {
             return false;
         }
 
-        for (int number = 1; number <= ALARM_COUNT; number++) {
+        for (int number = 1; number <= sessionCount(context); number++) {
             if (!scheduleStoredAlarm(context, number)) {
                 cancelSession(context);
                 return false;
             }
         }
-        updateWidget(context);
+        refreshSession(context);
+        return true;
+    }
+
+    static int sessionCount(Context context) {
+        // Sessions saved by v1.0.0 always had three alarms.
+        return prefs(context).getInt(KEY_COUNT, MAX_COUNT);
+    }
+
+    static boolean canSnooze(Context context, int number) {
+        return canSnooze(context, number, System.currentTimeMillis());
+    }
+
+    private static boolean canSnooze(Context context, int number, long now) {
+        if (number < 1 || number > sessionCount(context)
+                || !prefs(context).getBoolean(KEY_FIRED_PREFIX + number, false)
+                || !canScheduleExactAlarms(context)) {
+            return false;
+        }
+        List<AlarmEntry> remaining = getRemainingAlarms(context);
+        return ReminderSettings.fitsSnooze(now,
+                remaining.isEmpty() ? 0 : remaining.get(0).timeMillis);
+    }
+
+    static synchronized boolean snooze(Context context, int number) {
+        long now = System.currentTimeMillis();
+        if (!canSnooze(context, number, now)) {
+            return false;
+        }
+        long trigger = now + ReminderSettings.SNOOZE_MS;
+        if (!scheduleAlarm(context, number, trigger)) {
+            return false;
+        }
+        // Reuse this slot, even after the final alarm. Leave every later slot untouched.
+        prefs(context).edit().putLong(KEY_TIME_PREFIX + number, trigger)
+                .putBoolean(KEY_FIRED_PREFIX + number, false)
+                .putBoolean(KEY_ACTIVE, true).apply();
+        refreshSession(context);
         return true;
     }
 
@@ -87,18 +126,18 @@ final class AlarmScheduler {
     }
 
     static synchronized void markFired(Context context, int number) {
-        if (number < 1 || number > ALARM_COUNT) {
+        if (number < 1 || number > sessionCount(context)) {
             return;
         }
         prefs(context).edit().putBoolean(KEY_FIRED_PREFIX + number, true).commit();
         if (getRemainingAlarms(context).isEmpty()) {
             prefs(context).edit().putBoolean(KEY_ACTIVE, false).apply();
         }
-        updateWidget(context);
+        refreshSession(context);
     }
 
     static synchronized void markMissed(Context context, int number) {
-        if (number < 1 || number > ALARM_COUNT) {
+        if (number < 1 || number > sessionCount(context)) {
             return;
         }
         if (prefs(context).getBoolean(KEY_FIRED_PREFIX + number, false)) {
@@ -113,7 +152,7 @@ final class AlarmScheduler {
             prefs(context).edit().putBoolean(KEY_ACTIVE, false).apply();
         }
         AlarmService.showMissedReminder(context, missed);
-        updateWidget(context);
+        refreshSession(context);
     }
 
     static int getMissedCount(Context context) {
@@ -124,12 +163,12 @@ final class AlarmScheduler {
         cancelPendingIntents(context);
         // Persist cancellation before returning, including across a sudden restart.
         prefs(context).edit().clear().commit();
-        updateWidget(context);
+        refreshSession(context);
     }
 
     static synchronized void restoreRemaining(Context context) {
         if (!prefs(context).getBoolean(KEY_ACTIVE, false)) {
-            updateWidget(context);
+            refreshSession(context);
             return;
         }
 
@@ -137,7 +176,7 @@ final class AlarmScheduler {
         long now = System.currentTimeMillis();
         int missed = 0;
         boolean anyRemaining = false;
-        for (int number = 1; number <= ALARM_COUNT; number++) {
+        for (int number = 1; number <= sessionCount(context); number++) {
             boolean fired = prefs(context).getBoolean(KEY_FIRED_PREFIX + number, false);
             long time = prefs(context).getLong(KEY_TIME_PREFIX + number, 0L);
             if (fired) {
@@ -165,7 +204,7 @@ final class AlarmScheduler {
         if (!anyRemaining) {
             prefs(context).edit().putBoolean(KEY_ACTIVE, false).apply();
         }
-        updateWidget(context);
+        refreshSession(context);
     }
 
     static boolean hasActiveSession(Context context) {
@@ -185,7 +224,7 @@ final class AlarmScheduler {
         if (!prefs(context).getBoolean(KEY_ACTIVE, false)) {
             return result;
         }
-        for (int number = 1; number <= ALARM_COUNT; number++) {
+        for (int number = 1; number <= sessionCount(context); number++) {
             long time = prefs(context).getLong(KEY_TIME_PREFIX + number, 0L);
             boolean fired = prefs(context).getBoolean(KEY_FIRED_PREFIX + number, false);
             // An overdue alarm must remain visible until it fires, is
@@ -268,7 +307,7 @@ final class AlarmScheduler {
         if (manager == null) {
             return;
         }
-        for (int number = 1; number <= ALARM_COUNT; number++) {
+        for (int number = 1; number <= MAX_COUNT; number++) {
             PendingIntent pendingIntent = alarmPendingIntent(context, number, PendingIntent.FLAG_NO_CREATE);
             if (pendingIntent != null) {
                 manager.cancel(pendingIntent);
@@ -300,7 +339,8 @@ final class AlarmScheduler {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
-    static void updateWidget(Context context) {
+    private static void refreshSession(Context context) {
+        Countdown.update(context);
         AlarmWidgetProvider.updateAll(context);
     }
 }

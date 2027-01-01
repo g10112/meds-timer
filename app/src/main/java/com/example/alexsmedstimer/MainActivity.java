@@ -6,6 +6,12 @@ import android.app.AlertDialog;
 import android.appwidget.AppWidgetManager;
 import android.app.PendingIntent;
 import android.content.ComponentName;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.IntentFilter;
+import android.widget.CheckBox;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
@@ -49,6 +55,12 @@ public class MainActivity extends Activity {
         }
     };
 
+    private final BroadcastReceiver ringChanged = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            refreshUi();
+        }
+    };
+
     private TextView sessionText;
     private TextView missedText;
     private TextView readinessText;
@@ -66,8 +78,8 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         setTitle("Meds Timer");
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
-        getWindow().setStatusBarColor(Ui.BG);
-        getWindow().setNavigationBarColor(Ui.BG);
+        getWindow().setStatusBarColor(Ui.background(this));
+        getWindow().setNavigationBarColor(Ui.background(this));
         AlarmService.createNotificationChannel(this);
         buildUi();
         if (readLaunchIntent(getIntent())) {
@@ -88,6 +100,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        registerReceiver(ringChanged, new IntentFilter(AlarmService.ACTION_CHANGED), RECEIVER_NOT_EXPORTED);
         refreshHandler.removeCallbacks(refreshRunnable);
         refreshHandler.post(refreshRunnable);
         continuePendingActionIfReady();
@@ -96,6 +109,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         refreshHandler.removeCallbacks(refreshRunnable);
+        unregisterReceiver(ringChanged);
         super.onPause();
     }
 
@@ -110,7 +124,8 @@ public class MainActivity extends Activity {
     private void buildUi() {
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
-        scroll.setBackgroundColor(Ui.BG);
+        scroll.setBackgroundColor(Ui.background(this));
+        scroll.setId(android.R.id.list);
         ViewCompat.setOnApplyWindowInsetsListener(scroll, (view, insets) -> {
             Insets safe = insets.getInsets(WindowInsetsCompat.Type.systemBars()
                     | WindowInsetsCompat.Type.displayCutout());
@@ -134,7 +149,7 @@ public class MainActivity extends Activity {
 
         scheduleDescriptionText = Ui.text(
                 this,
-                "The three reminders are scheduled from when you tap Start.",
+                "Reminders are timed from when you tap Start.",
                 17f,
                 Ui.MUTED,
                 false
@@ -224,6 +239,22 @@ public class MainActivity extends Activity {
         timesCard.addView(changeTimesButton, Ui.fullWidth(this, 10));
         content.addView(timesCard, Ui.fullWidth(this, 16));
 
+        LinearLayout display = Ui.card(this);
+        display.addView(Ui.text(this, "DISPLAY", 12f, Ui.ACCENT, true));
+        CheckBox countdown = option("Show next reminder countdown in notifications", ReminderSettings.COUNTDOWN);
+        countdown.setOnCheckedChangeListener((button, checked) -> {
+            ReminderSettings.setOption(this, ReminderSettings.COUNTDOWN, checked);
+            Countdown.update(this);
+        });
+        display.addView(countdown, Ui.fullWidth(this, 8));
+        CheckBox black = option("Pure black theme (AMOLED)", ReminderSettings.BLACK);
+        black.setOnCheckedChangeListener((button, checked) -> {
+            ReminderSettings.setOption(this, ReminderSettings.BLACK, checked);
+            recreate();
+        });
+        display.addView(black, Ui.fullWidth(this, 4));
+        content.addView(display, Ui.fullWidth(this, 16));
+
         Button testButton = Ui.button(this, "TEST ALARM IN 10 SECONDS", Ui.CARD_BORDER, Ui.TEXT);
         testButton.setOnClickListener(v -> beginAction(ACTION_TEST_ALARM));
         content.addView(testButton, Ui.fullWidth(this, 12));
@@ -252,6 +283,15 @@ public class MainActivity extends Activity {
         content.addView(footer, Ui.fullWidth(this, 24));
 
         setContentView(scroll);
+    }
+
+    private CheckBox option(String label, String key) {
+        CheckBox box = new CheckBox(this);
+        box.setText(label);
+        box.setTextColor(Ui.TEXT);
+        box.setMinHeight(Ui.dp(this, 48));
+        box.setChecked(ReminderSettings.option(this, key));
+        return box;
     }
 
     private void beginAction(int action) {
@@ -319,7 +359,11 @@ public class MainActivity extends Activity {
             sessionText.setText("No active session.\nTap START or the home-screen widget.");
             sessionText.setTextColor(Ui.TEXT);
             startButton.setText("START MEDS TIMER");
-            startButton.setEnabled(true);
+            startButton.setEnabled(!AlarmService.isRinging());
+            if (AlarmService.isRinging()) {
+                startButton.setText("ALARM RINGING");
+                sessionText.setText("Stop the alarm before starting a new session.");
+            }
             Ui.visible(cancelButton, false);
         } else {
             StringBuilder text = new StringBuilder();
@@ -351,18 +395,36 @@ public class MainActivity extends Activity {
         Ui.visible(missedText, missed > 0);
 
         long[] delays = ReminderSettings.getDelayMinutes(this);
-        scheduleDescriptionText.setText("Your next session will ring after "
-                + ReminderSettings.formatDelayMinutes(delays[0]) + ", "
-                + ReminderSettings.formatDelayMinutes(delays[1]) + " and "
-                + ReminderSettings.formatDelayMinutes(delays[2]) + ".");
-        reminderTimesText.setText("Reminder 1: " + ReminderSettings.formatDelayMinutes(delays[0])
-                + "\nReminder 2: " + ReminderSettings.formatDelayMinutes(delays[1])
-                + "\nReminder 3: " + ReminderSettings.formatDelayMinutes(delays[2]));
-        Ui.visible(stopRingingButton, AlarmService.isRinging(this));
-        alarmSoundText.setText(AlarmPreferences.getAlarmTitle(this));
-
+        StringBuilder details = new StringBuilder();
+        for (int i = 0; i < delays.length; i++) {
+            if (i > 0) {
+                details.append("\n");
+            }
+            details.append("Reminder ").append(i + 1).append("  ·  ")
+                    .append(ReminderSettings.formatDelayMinutes(delays[i]));
+        }
         boolean notifications = hasNotificationPermission();
         boolean exact = AlarmScheduler.canScheduleExactAlarms(this);
+        if (alarms.isEmpty()) {
+            StringBuilder intervals = new StringBuilder();
+            for (long delay : delays) {
+                if (intervals.length() > 0) {
+                    intervals.append("  ·  ");
+                }
+                intervals.append("+").append(ReminderSettings.formatClockDuration(delay));
+            }
+            scheduleDescriptionText.setText((delays.length == 1 ? "1 reminder" : delays.length + " reminders")
+                    + " from Start (hours:minutes)\n" + intervals);
+        } else if (!notifications || !exact) {
+            scheduleDescriptionText.setText("Alarms need permission. Check Phone readiness below.");
+            sessionText.setTextColor(Ui.DANGER);
+        } else {
+            scheduleDescriptionText.setText("Your reminders are set. See the remaining times below.");
+        }
+        reminderTimesText.setText(details.toString());
+        Ui.visible(stopRingingButton, AlarmService.isRinging());
+        alarmSoundText.setText(AlarmPreferences.getAlarmTitle(this));
+
         readinessText.setText(
                 (notifications ? "✓" : "✕") + " Notifications\n"
                         + (exact ? "✓" : "✕") + " Exact alarm timing\n"
@@ -396,20 +458,41 @@ public class MainActivity extends Activity {
                 "Only use your prescribed intervals. Active alarms will not change.",
                 15f, Ui.TEXT, false), Ui.fullWidth(this, 12));
 
-        EditText[] inputs = new EditText[ReminderSettings.COUNT];
-        for (int i = 0; i < ReminderSettings.COUNT; i++) {
+        form.addView(Ui.text(this, "Number of reminders", 15f, Ui.TEXT, true), Ui.fullWidth(this, 12));
+        RadioGroup counts = new RadioGroup(this);
+        counts.setOrientation(RadioGroup.HORIZONTAL);
+        form.addView(counts, Ui.fullWidth(this, 4));
+        EditText[] inputs = new EditText[ReminderSettings.MAX_COUNT];
+        TextView[] labels = new TextView[inputs.length];
+        long[] defaults = ReminderSettings.getDefaultMinutes();
+        for (int i = 0; i < inputs.length; i++) {
+            RadioButton choice = new RadioButton(this);
+            choice.setId(View.generateViewId());
+            choice.setText(String.valueOf(i + 1));
+            choice.setTextColor(Ui.TEXT);
+            choice.setMinHeight(Ui.dp(this, 48));
+            counts.addView(choice, new RadioGroup.LayoutParams(0, RadioGroup.LayoutParams.WRAP_CONTENT, 1f));
             String label = "Reminder " + (i + 1) + " — hours:minutes after Start";
-            form.addView(Ui.text(this, label, 15f, Ui.TEXT, true), Ui.fullWidth(this, 4));
+            labels[i] = Ui.text(this, label, 15f, Ui.TEXT, true);
+            form.addView(labels[i], Ui.fullWidth(this, 4));
             EditText input = new EditText(this);
             input.setSingleLine(true);
             input.setInputType(InputType.TYPE_CLASS_DATETIME | InputType.TYPE_DATETIME_VARIATION_TIME);
-            input.setText(ReminderSettings.formatClockDuration(existing[i]));
+            input.setText(ReminderSettings.formatClockDuration(i < existing.length ? existing[i] : defaults[i]));
             input.setSelectAllOnFocus(true);
             input.setContentDescription(label);
             input.setTextColor(Ui.TEXT);
             inputs[i] = input;
             form.addView(input, Ui.fullWidth(this, 12));
         }
+        counts.setOnCheckedChangeListener((group, id) -> {
+            int last = group.indexOfChild(group.findViewById(id));
+            for (int i = 0; i < inputs.length; i++) {
+                Ui.visible(labels[i], i <= last);
+                Ui.visible(inputs[i], i <= last);
+            }
+        });
+        counts.check(counts.getChildAt(existing.length - 1).getId());
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("Edit reminder times")
                 .setView(scroll)
@@ -418,8 +501,9 @@ public class MainActivity extends Activity {
                 .create();
         dialog.setOnShowListener(ignored ->
                 dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
-                    long[] values = new long[ReminderSettings.COUNT];
-                    for (int i = 0; i < inputs.length; i++) {
+                    int last = counts.indexOfChild(counts.findViewById(counts.getCheckedRadioButtonId()));
+                    long[] values = new long[last + 1];
+                    for (int i = 0; i < values.length; i++) {
                         values[i] = ReminderSettings.parseClockDuration(inputs[i].getText().toString());
                         if (values[i] < 0) {
                             inputs[i].setError("Use H:MM, for example 3:30");

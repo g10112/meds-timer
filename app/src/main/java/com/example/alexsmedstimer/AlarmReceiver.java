@@ -17,8 +17,20 @@ public class AlarmReceiver extends BroadcastReceiver {
 
         int alarmNumber = intent.getIntExtra(EXTRA_ALARM_NUMBER, 0);
         boolean isTest = alarmNumber == AlarmScheduler.TEST_ALARM_ID;
-        if (!isTest && (alarmNumber < 1 || alarmNumber > AlarmScheduler.ALARM_COUNT)) {
+        if (!isTest && (alarmNumber < 1 || alarmNumber > AlarmScheduler.sessionCount(context))) {
             return;
+        }
+
+        if (!isTest) {
+            boolean due = false;
+            for (AlarmScheduler.AlarmEntry entry : AlarmScheduler.getRemainingAlarms(context)) {
+                if (entry.number == alarmNumber && entry.timeMillis <= System.currentTimeMillis() + 1000) {
+                    due = true;
+                }
+            }
+            if (!due) {
+                return;
+            }
         }
 
         Intent serviceIntent = new Intent(context, AlarmService.class);

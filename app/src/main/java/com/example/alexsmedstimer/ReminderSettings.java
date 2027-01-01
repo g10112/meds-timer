@@ -14,7 +14,11 @@ import java.util.Locale;
  * ending a session never wipes out the user's chosen reminder times.
  */
 final class ReminderSettings {
-    static final int COUNT = 3;
+    static final int MAX_COUNT = 3;
+    static final long SNOOZE_MS = 5 * 60_000L;
+    private static final String KEY_COUNT = "reminder_count";
+    static final String BLACK = "black_theme";
+    static final String COUNTDOWN = "countdown";
     static final long MAX_DELAY_MINUTES = 48L * 60L;
     static final long MINUTE_MS = 60_000L;
     private static final long[] DEFAULT_MINUTES = {210L, 420L, 630L};
@@ -27,10 +31,28 @@ final class ReminderSettings {
         return DEFAULT_MINUTES.clone();
     }
 
+    static boolean option(Context context, String key) {
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getBoolean(key, COUNTDOWN.equals(key));
+    }
+
+    static void setOption(Context context, String key, boolean enabled) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putBoolean(key, enabled).apply();
+    }
+
+    static boolean fitsSnooze(long now, long nextAlarm) {
+        return nextAlarm == 0 || now + SNOOZE_MS < nextAlarm;
+    }
+
     static long[] getDelayMinutes(Context context) {
         SharedPreferences options = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        long[] minutes = new long[COUNT];
-        for (int index = 0; index < COUNT; index++) {
+        int count = options.getInt(KEY_COUNT, MAX_COUNT);
+        if (count < 1 || count > MAX_COUNT) {
+            return getDefaultMinutes();
+        }
+        long[] minutes = new long[count];
+        for (int index = 0; index < minutes.length; index++) {
             minutes[index] = options.getLong(KEY_DELAY_PREFIX + (index + 1), DEFAULT_MINUTES[index]);
         }
         // Invalid/stale preferences must never lead to unsafe alarm schedules.
@@ -42,14 +64,15 @@ final class ReminderSettings {
             return false;
         }
         SharedPreferences.Editor edit = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit();
-        for (int index = 0; index < COUNT; index++) {
+        edit.putInt(KEY_COUNT, minutes.length);
+        for (int index = 0; index < minutes.length; index++) {
             edit.putLong(KEY_DELAY_PREFIX + (index + 1), minutes[index]);
         }
         return edit.commit();
     }
 
     static boolean isValidDelayMinutes(long[] minutes) {
-        if (minutes == null || minutes.length != COUNT) {
+        if (minutes == null || minutes.length < 1 || minutes.length > MAX_COUNT) {
             return false;
         }
         long previous = 0L;

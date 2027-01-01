@@ -12,7 +12,7 @@ Only download the APK from the official GitHub repository.
 
 ## Start your reminders
 
-1. Check the three reminder times displayed in the app.
+1. Check the reminder times displayed in the app. The v1.0.0 release uses three.
 2. To change them, tap **Edit reminder times**. Enter durations after Start, such as 3:30, 7:00 and 10:30. They must increase and be within 48 hours.
 3. Tap **Start Meds Timer**. The app shows all upcoming reminders.
 4. When one rings, tap **Stop Alarm**. The others remain scheduled.
@@ -24,6 +24,15 @@ The default reminders ring 3 hours 30 minutes, 7 hours and 10 hours 30 minutes a
 **Change the sound:** tap **Choose alarm sound** and select one on your phone.
 
 **Add a widget:** tap **Add home-screen widget** and choose a size. Alternatively, long-press your home screen, open Widgets and select Meds Timer.
+
+After setup, tap an idle widget once to start. Tapping it during an active session opens the app without resetting the alarms.
+
+## New in the development build (v1.0.1)
+
+- Open **Edit reminder times**, select **1**, **2** or **3**, then check each interval and save. The current session keeps its original times and count.
+- **Display** lets you switch the quiet countdown notification on or off and choose a pure black background. Your phone’s notification settings control what appears on the lock screen.
+- Tap **Snooze 5 min** on a ringing reminder or its notification to hear that reminder again. Later alarms keep their times. Snooze is unavailable on test alarms, without exact alarm access, or if another alarm is due in five minutes or less.
+- **Privacy & safety** opens the offline guide.
 
 ## If an alarm does not ring
 

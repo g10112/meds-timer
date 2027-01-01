@@ -21,6 +21,10 @@ final class Ui {
 
     private Ui() {}
 
+    static int background(Context context) {
+        return ReminderSettings.option(context, ReminderSettings.BLACK) ? Color.BLACK : BG;
+    }
+
     static int dp(Context context, int value) {
         return Math.round(value * context.getResources().getDisplayMetrics().density);
     }
@@ -52,7 +56,7 @@ final class Ui {
         layout.setOrientation(LinearLayout.VERTICAL);
         int padding = dp(context, 18);
         layout.setPadding(padding, padding, padding, padding);
-        layout.setBackground(rounded(CARD, CARD_BORDER, dp(context, 18), dp(context, 1)));
+        layout.setBackground(rounded(ReminderSettings.option(context, ReminderSettings.BLACK) ? Color.BLACK : CARD, CARD_BORDER, dp(context, 18), dp(context, 1)));
         return layout;
     }
 

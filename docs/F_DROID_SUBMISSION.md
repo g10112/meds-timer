@@ -8,6 +8,8 @@ App ID: `io.github.g10112.medstimer` · Version: `1.0.0` · Licence: `GPL-3.0-or
 
 The app has public source, a stable release tag and upstream Fastlane metadata.
 
+The recipe below targets v1.0.0 and describes its three reminders. The Fastlane listing on main previews v1.0.1. Use the metadata from the matching release tag. Update the recipe and its description together when the new version is released.
+
 ## Submit
 
 1. Sign in to [GitLab](https://gitlab.com) and fork [F-Droid's fdroiddata](https://gitlab.com/fdroid/fdroiddata).

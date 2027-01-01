@@ -1,8 +1,10 @@
 # Meds Timer
 
-**Free medication reminders for Android. No ads, accounts or internet connection.**
+**One tap starts your medication reminders whenever your day begins.**
 
-Set three reminders, press Start, and your phone will alert you when each one is due.
+Slept in on Saturday? If your prescribed routine allows a flexible start, there’s no need to reset three clock alarms. Set your intervals once, then tap **Start** in the app or on a home-screen widget. Start an hour later and all three reminders move an hour later.
+
+Meds Timer keeps the daily routine simple for people with ADHD, shift workers and anyone whose mornings vary. It’s free, open source and offline. No ads, accounts, tracking or dose logging.
 
 **[Download Meds Timer](https://github.com/g10112/meds-timer/releases/latest)** · Android 14 or newer
 
@@ -10,7 +12,7 @@ Set three reminders, press Start, and your phone will alert you when each one is
 
 **Available now:** GitHub Releases and GitHub-based updates through Obtainium. F-Droid and Google Play listings are being prepared; they are not published yet.
 
-## How it works
+## How it works in the current release (v1.0.0)
 
 1. Install the APK from the latest official GitHub release.
 2. Open the app and allow **Notifications** and **Alarms & reminders**.
@@ -20,6 +22,16 @@ Set three reminders, press Start, and your phone will alert you when each one is
 The default reminders are **3 hours 30 minutes, 7 hours and 10 hours 30 minutes after Start**. You can change them to suit your prescribed timings. There are also four home-screen widgets and an optional alarm sound picker.
 
 For setup and common questions, see the **[user guide](docs/USER_GUIDE.md)**.
+
+## Coming in v1.0.1
+
+The [development build](docs/BUILD_AND_PUBLISH.md) adds the following options. The current APK still uses three reminders.
+
+- Choose one, two or three reminders. Changes apply to the next session.
+- See the next alarm count down in a quiet notification. Switch it off under **Display**.
+- Snooze a ringing reminder for five minutes. The button appears only when there’s room before the next alarm, or when this is the last one.
+- Turn on a pure black theme for the main and alarm screens.
+- Read the privacy and safety guide offline in the app.
 
 ## What you should know
 

@@ -7,9 +7,11 @@ IssueTracker: https://github.com/g10112/meds-timer/issues
 Changelog: https://github.com/g10112/meds-timer/releases
 
 AutoName: Meds Timer
-Summary: Offline medication reminder alarms
+Summary: Start three offline medication reminders with one tap
 Description: |-
-  Meds Timer schedules three configurable medication reminder alarms after you press Start.
+  If your prescribed routine uses intervals from a flexible start, a late morning
+  doesn't mean resetting separate clock alarms. Set three intervals once.
+  Tap Start in the app or on a widget and all three reminders count from that tap.
   It uses Android alarms and shows the remaining reminders on your phone and home-screen widgets.
   It works offline without ads, accounts, tracking or subscription payments.
 

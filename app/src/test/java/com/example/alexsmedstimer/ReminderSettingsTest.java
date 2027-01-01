@@ -11,12 +11,29 @@ public class ReminderSettingsTest {
 
     @Test public void rejectsInvalidAndUnorderedDelays() {
         assertFalse(ReminderSettings.isValidDelayMinutes(null));
-        assertFalse(ReminderSettings.isValidDelayMinutes(new long[]{210L, 420L}));
+        assertFalse(ReminderSettings.isValidDelayMinutes(new long[]{}));
+        assertFalse(ReminderSettings.isValidDelayMinutes(new long[]{1, 2, 3, 4}));
+        assertFalse(ReminderSettings.isValidDelayMinutes(new long[]{0}));
+        assertFalse(ReminderSettings.isValidDelayMinutes(new long[]{4, 4}));
         assertFalse(ReminderSettings.isValidDelayMinutes(new long[]{0L, 420L, 630L}));
         assertFalse(ReminderSettings.isValidDelayMinutes(new long[]{-1L, 420L, 630L}));
         assertFalse(ReminderSettings.isValidDelayMinutes(new long[]{420L, 210L, 630L}));
         assertFalse(ReminderSettings.isValidDelayMinutes(new long[]{210L, 210L, 630L}));
         assertFalse(ReminderSettings.isValidDelayMinutes(new long[]{210L, 420L, 2881L}));
+    }
+
+    @Test public void acceptsOneOrTwoReminders() {
+        assertTrue(ReminderSettings.isValidDelayMinutes(new long[]{210L}));
+        assertTrue(ReminderSettings.isValidDelayMinutes(new long[]{210L, 420L}));
+    }
+
+    @Test public void snoozeNeverReachesOrPassesAnotherAlarm() {
+        long now = 123000L;
+        assertTrue(ReminderSettings.fitsSnooze(now, 0));
+        assertTrue(ReminderSettings.fitsSnooze(now, now + 300001L));
+        assertFalse(ReminderSettings.fitsSnooze(now, now + 300000L));
+        assertFalse(ReminderSettings.fitsSnooze(now, now + 299999L));
+        assertFalse(ReminderSettings.fitsSnooze(now, now - 1));
     }
 
     @Test public void acceptsUpperBoundAndFormatsIntervals() {

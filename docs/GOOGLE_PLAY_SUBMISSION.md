@@ -10,7 +10,7 @@ The released v1.0.0 App Bundle is **not yet suitable for Google Play submission*
 - Category: **Medical**
 - Price: **Free**
 - Advertising: **No**
-- Short description: **Simple, offline medication reminder alarms**
+- Short description: **One tap starts up to three offline medication reminders that fit your day.**
 - Full description: [Store listing text](../fastlane/metadata/android/en-US/full_description.txt)
 - Support: https://github.com/g10112/meds-timer/issues
 - Privacy policy: https://github.com/g10112/meds-timer/blob/main/docs/PRIVACY.md
